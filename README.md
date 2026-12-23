@@ -43,7 +43,14 @@ firmware versions.
 3. Only if RemoBee does not find the TV by itself: find the addresses in Settings › Connection › Network › Network Status › IP Settings.
    Reserve that IP address for the TV in your router so it doesn't change.
 
-## Install
+## Download
+
+Get `RemoBee-<version>.zip` from the
+[latest release](https://github.com/jantursky/remobee/releases/latest), unzip it and move
+RemoBee to your Applications folder. The app is signed and notarized, and needs an Apple silicon Mac with macOS 14 or
+later.
+
+## Build from source
 
 You need macOS 14 or later and Xcode 16.3 or later.
 
