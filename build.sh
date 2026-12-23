@@ -14,5 +14,9 @@ for size in 16 32 128 256 512; do
   sips -z $((size * 2)) $((size * 2)) Support/AppIcon.png --out "build/AppIcon.iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
-codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$app"
+identity="${SIGN_IDENTITY:--}"
+# Notarization needs a secure timestamp, which an ad-hoc signature cannot have.
+timestamp=--timestamp
+[ "$identity" = "-" ] && timestamp=--timestamp=none
+codesign --force --options runtime "$timestamp" --sign "$identity" "$app"
 echo "Built $app"
