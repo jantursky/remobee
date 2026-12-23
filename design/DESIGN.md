@@ -28,5 +28,8 @@ radius, grouped areas 24 px.
 
 ## Icon
 
-`Support/AppIcon.png` is a temporary mark (a D-pad with two stripes). Replace it with a
-1024 × 1024 PNG and run `sh build.sh`.
+A dark remote in a sunken amber tile. The source is `design/icon.svg`, a 1024 px square with
+the macOS margin. `Support/AppIcon.png` is its 1024 × 1024 render, which `build.sh` turns into
+the app icon.
+
+The amber belongs to the icon only. The interface stays monochrome with the blue accent.
