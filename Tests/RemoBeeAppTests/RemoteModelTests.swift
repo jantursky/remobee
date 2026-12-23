@@ -35,7 +35,14 @@ struct RemoteModelTests {
     private let defaults = UserDefaults(suiteName: "remobee-tests-\(UUID().uuidString)")!
 
     private func model(_ tv: StubTV) -> RemoteModel {
-        RemoteModel(defaults: defaults) { _, _ in tv }
+        let found = [DiscoveredTV(name: "Fake TV", host: IPv4("192.168.1.77")!)]
+        let discovery: RemoteModel.Discovery = {
+            AsyncStream {
+                $0.yield(found)
+                $0.finish()
+            }
+        }
+        return RemoteModel(defaults: defaults, discovery: discovery) { _, _ in tv }
     }
 
     @Test func startsInSettingsUntilAnAddressIsSaved() {
@@ -90,6 +97,21 @@ struct RemoteModelTests {
 
         #expect(model.showsSettings)
         #expect(tv.calls.withLock { $0 }.isEmpty)
+    }
+
+    @Test func listsFoundTVsAndUsesTheChosenOne() async {
+        let tv = StubTV()
+        let model = model(tv)
+        model.save(ip: "192.168.1.50", mac: "AA:BB:CC:DD:EE:FF")
+
+        await model.discover()
+        #expect(model.found.map(\.name) == ["Fake TV"])
+        await model.choose(model.found[0])
+
+        #expect(model.ip == "192.168.1.77")
+        // The old TV's address for waking it must not carry over.
+        #expect(model.mac.isEmpty)
+        #expect(!model.showsSettings)
     }
 
     @Test func shortcutNames() {

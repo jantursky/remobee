@@ -11,3 +11,4 @@ follow [SemVer](https://semver.org/).
 
 - `RemoBeeKit`: keys, power on and off, Netflix and YouTube, token in the Keychain.
 - RemoBee menu bar app with keyboard shortcuts.
+- The app and `TVDiscovery` find TVs on the network with Bonjour.

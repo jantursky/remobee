@@ -17,7 +17,7 @@ public struct MACAddress: Equatable, Sendable, CustomStringConvertible {
 }
 
 /// An IPv4 address on the local network.
-public struct IPv4: Equatable, Sendable, CustomStringConvertible {
+public struct IPv4: Hashable, Sendable, CustomStringConvertible {
     public let description: String
 
     public init?(_ string: String) {

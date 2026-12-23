@@ -18,6 +18,14 @@ try await tv.launch(.netflix)
 
 Errors are `TVError` values with a readable `localizedDescription`.
 
+## Finding TVs
+
+```swift
+for await tvs in TVDiscovery.browse() {
+    print(tvs.map(\.name))
+}
+```
+
 ## TVRemote
 
 | Method | What it does |

@@ -33,17 +33,25 @@ enum Status: Equatable {
 @Observable
 final class RemoteModel {
     typealias Factory = @Sendable (IPv4, MACAddress?) -> any TVControlling
+    typealias Discovery = @Sendable () -> AsyncStream<[DiscoveredTV]>
 
     private(set) var status = Status.idle
     private(set) var ip: String
     private(set) var mac: String
     var showsSettings: Bool
+    private(set) var found: [DiscoveredTV] = []
 
     private let defaults: UserDefaults
     private let factory: Factory
+    private let discovery: Discovery
     private var remote: (any TVControlling)?
 
-    init(defaults: UserDefaults = .standard, factory: @escaping Factory = { TVRemote(host: $0, mac: $1) }) {
+    init(
+        defaults: UserDefaults = .standard,
+        discovery: @escaping Discovery = { TVDiscovery.browse() },
+        factory: @escaping Factory = { TVRemote(host: $0, mac: $1) }
+    ) {
+        self.discovery = discovery
         self.defaults = defaults
         self.factory = factory
         ip = defaults.string(forKey: "ip") ?? ""
@@ -68,6 +76,19 @@ final class RemoteModel {
         showsSettings = false
         status = .idle
         return true
+    }
+
+    /// Keeps the list of TVs on the network up to date until the task is cancelled.
+    func discover() async {
+        for await tvs in discovery() {
+            found = tvs
+        }
+    }
+
+    /// Uses a TV found on the network. The MAC address is read from it again.
+    func choose(_ tv: DiscoveredTV) async {
+        guard save(ip: tv.host.description, mac: tv.host.description == ip ? mac : "") else { return }
+        await testConnection()
     }
 
     /// Connects once to check the settings and fills in the MAC address the TV reports.

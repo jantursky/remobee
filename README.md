@@ -24,6 +24,7 @@ encrypted WebSocket on port 8002 should work, but none has been tried yet.
 
 ## What it does
 
+- Finds the TV on your network with Bonjour, so there is no address to type.
 - Turns the TV on (Wake-on-LAN) and off.
 - Volume, mute, arrows, OK, Back, Home and Source.
 - Starts Netflix and YouTube.
@@ -39,7 +40,7 @@ firmware versions.
    Manager › Access Notification, set to **First Time Only**.
 2. **Allow waking over the network:** Settings › Connection › Network › Expert Settings ›
    **Power On with Mobile**, on.
-3. Find the addresses in Settings › Connection › Network › Network Status › IP Settings.
+3. Only if RemoBee does not find the TV by itself: find the addresses in Settings › Connection › Network › Network Status › IP Settings.
    Reserve that IP address for the TV in your router so it doesn't change.
 
 ## Install
@@ -53,8 +54,8 @@ sh build.sh
 open build/RemoBee.app
 ```
 
-Click the remote icon in the menu bar, type the TV's IP address and press **Save and test**.
-The MAC address is read from the TV. On the first key press the TV asks whether to allow
+Click the remote icon in the menu bar and pick your TV from the list. If it does not show up,
+type its IP address and press **Save and test**. The MAC address is read from the TV. On the first key press the TV asks whether to allow
 RemoBee; choose **Allow**. macOS also asks for access to the local network.
 
 The build is signed ad hoc, so macOS may ask for Keychain access again after you rebuild.

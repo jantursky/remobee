@@ -155,30 +155,55 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            label("TVs on your network")
+            if model.found.isEmpty {
+                note("Looking for TVs… Turn yours on, or type its address below.")
+            }
+            ForEach(model.found) { tv in
+                Button {
+                    Task { await model.choose(tv) }
+                } label: {
+                    Text("\(tv.name)  ·  \(tv.host.description)")
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                }
+                .buttonStyle(PillButtonStyle(filled: tv.host.description == model.ip))
+            }
             field("TV IP address", text: $ip, example: "192.168.1.50")
             field("MAC address", text: $mac, example: "filled in from the TV")
             Button("Save and test") {
                 guard model.save(ip: ip, mac: mac) else { return }
                 Task { await model.testConnection() }
             }
-            .buttonStyle(PillButtonStyle(filled: true))
+            .buttonStyle(PillButtonStyle())
             .keyboardShortcut(.defaultAction)
-            Text("Turn on \u{201C}Power on with mobile\u{201D} on the TV so RemoBee can wake it.")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            note("Turn on \u{201C}Power on with mobile\u{201D} on the TV so RemoBee can wake it.")
         }
+        .task { await model.discover() }
+        .onChange(of: model.ip) { ip = model.ip }
+        .onChange(of: model.mac) { mac = model.mac }
         .onAppear {
             ip = model.ip
             mac = model.mac
         }
     }
 
+    private func label(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(Theme.accent)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private func field(_ title: String, text: Binding<String>, example: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.accent)
+            label(title)
             TextField(title, text: text, prompt: Text(example))
                 .textFieldStyle(.plain)
                 .labelsHidden()
