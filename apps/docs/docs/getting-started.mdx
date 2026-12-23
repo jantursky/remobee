@@ -1,0 +1,47 @@
+---
+title: Getting started
+description: Prepare the TV, build the app and connect.
+---
+
+## Set up the TV
+
+The Mac and the TV must be on the same network. Menu names differ a little between
+firmware versions.
+
+1. **Allow new devices:** Settings › Connection › External Device Manager › Device Connect
+   Manager › Access Notification, set to **First Time Only**.
+2. **Allow waking over the network:** Settings › Connection › Network › Expert Settings ›
+   **Power On with Mobile**, on.
+3. Find the addresses in Settings › Connection › Network › Network Status › IP Settings.
+   Reserve that IP address for the TV in your router so it doesn't change.
+
+## Build the app
+
+You need macOS 14 or later and Xcode 16.3 or later.
+
+```sh
+git clone https://github.com/jantursky/remobee.git
+cd remobee
+sh build.sh
+open build/RemoBee.app
+```
+
+Click the remote icon in the menu bar, type the TV's IP address and press **Save and test**.
+The MAC address is read from the TV. On the first key press the TV asks whether to allow
+RemoBee; choose **Allow**. macOS also asks for access to the local network.
+
+The build is signed ad hoc, so macOS may ask for Keychain access again after you rebuild.
+
+## Keyboard shortcuts
+
+These work while the window is open.
+
+| Key | Action |
+| --- | --- |
+| ⌘P / ⌘O | Power on / off |
+| Arrows, Return | Move, OK |
+| Delete | Back |
+| H / S | Home / Source |
+| + / - / M | Volume up / down / mute |
+| N / Y | Netflix / YouTube |
+| ⌘, / ⌘Q | Settings / Quit |

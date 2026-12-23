@@ -1,0 +1,44 @@
+---
+title: RemoBeeKit
+description: Control the TV from your own Swift code.
+---
+
+```swift
+.package(url: "https://github.com/jantursky/remobee.git", from: "1.0.0")
+```
+
+```swift
+import RemoBeeKit
+
+let tv = TVRemote(host: IPv4("192.168.1.50")!, mac: MACAddress("AA:BB:CC:DD:EE:FF"))
+try await tv.powerOn()
+try await tv.press(.volumeUp)
+try await tv.launch(.netflix)
+```
+
+Errors are `TVError` values with a readable `localizedDescription`.
+
+## TVRemote
+
+| Method | What it does |
+| --- | --- |
+| `press(_:)` | Sends one `TVKey`. |
+| `powerOn()` | Wake-on-LAN, plus the power key for a TV in standby. Needs the MAC address when the TV is off the network. |
+| `powerOff()` | Sends the power key, only if the TV is on. |
+| `launch(_:)` | Starts a `TVApp`. |
+| `deviceInfo()` | Name, model, MAC address and standby state. |
+| `disconnect()` | Closes the connection. |
+
+## Protocol
+
+1. `http://<tv>:8001/api/v2/` reports the model, MAC address and power state
+   (`Sources/RemoBeeKit/TVRemote.swift`).
+2. Keys go over `wss://<tv>:8002/api/v2/channels/samsung.remote.control`. The TV's
+   self-signed certificate is accepted for that IP address only (`TrustDelegate.swift`).
+3. Apps are started with a `POST` to `/api/v2/applications/<id>`.
+4. Power on sends a UDP magic packet (`WakeOnLAN.swift`). The power key toggles, so the
+   power state is checked before it is sent.
+
+The protocol follows [xchwarze/samsung-tv-ws-api](https://github.com/xchwarze/samsung-tv-ws-api),
+a Python library that covers much more than RemoBee does, including art mode and text input.
+No code is copied from it.

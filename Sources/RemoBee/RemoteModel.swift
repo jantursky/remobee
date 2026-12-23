@@ -1,0 +1,132 @@
+import Foundation
+import Observation
+import RemoBeeKit
+
+/// What the views need from a TV.
+protocol TVControlling: Sendable {
+    func press(_ key: TVKey) async throws
+    func powerOn() async throws
+    func powerOff() async throws
+    func launch(_ app: TVApp) async throws
+    func deviceInfo() async throws -> DeviceInfo
+    func disconnect() async
+}
+
+extension TVRemote: TVControlling {}
+
+enum RemoteAction: Equatable {
+    case key(TVKey)
+    case powerOn
+    case powerOff
+    case launch(TVApp)
+}
+
+enum Status: Equatable {
+    case idle
+    case busy(String)
+    case success(String)
+    case failure(String)
+}
+
+/// State of the menu bar window. Every network call is awaited, so the window never blocks.
+@MainActor
+@Observable
+final class RemoteModel {
+    typealias Factory = @Sendable (IPv4, MACAddress?) -> any TVControlling
+
+    private(set) var status = Status.idle
+    private(set) var ip: String
+    private(set) var mac: String
+    var showsSettings: Bool
+
+    private let defaults: UserDefaults
+    private let factory: Factory
+    private var remote: (any TVControlling)?
+
+    init(defaults: UserDefaults = .standard, factory: @escaping Factory = { TVRemote(host: $0, mac: $1) }) {
+        self.defaults = defaults
+        self.factory = factory
+        ip = defaults.string(forKey: "ip") ?? ""
+        mac = defaults.string(forKey: "mac") ?? ""
+        showsSettings = (defaults.string(forKey: "ip") ?? "").isEmpty
+    }
+
+    /// Validates and stores the settings. Returns `false` and explains why when they are wrong.
+    @discardableResult
+    func save(ip: String, mac: String) -> Bool {
+        let mac = mac.trimmingCharacters(in: .whitespaces)
+        guard let address = IPv4(ip) else {
+            status = .failure(TVError.invalidAddress(ip).localizedDescription)
+            return false
+        }
+        let hardware = MACAddress(mac)
+        guard mac.isEmpty || hardware != nil else {
+            status = .failure(TVError.invalidMAC(mac).localizedDescription)
+            return false
+        }
+        store(ip: address.description, mac: hardware?.description ?? "")
+        showsSettings = false
+        status = .idle
+        return true
+    }
+
+    /// Connects once to check the settings and fills in the MAC address the TV reports.
+    func testConnection() async {
+        guard let remote = currentRemote() else { return }
+        status = .busy("Looking for the TV…")
+        do {
+            let info = try await remote.deviceInfo()
+            if mac.isEmpty, let found = info.mac {
+                store(ip: ip, mac: found.description)
+            }
+            status = .success("Found \(info.name)")
+        } catch {
+            status = .failure(error.localizedDescription)
+        }
+    }
+
+    func perform(_ action: RemoteAction) async {
+        guard let remote = currentRemote() else { return }
+        // Plain keys stay silent unless they fail, so the status line does not flicker.
+        switch action {
+        case .powerOn: status = .busy("Turning the TV on…")
+        case .powerOff: status = .busy("Turning the TV off…")
+        case .launch(let app): status = .busy("Opening \(app.rawValue)…")
+        case .key: break
+        }
+        do {
+            switch action {
+            case .key(let key): try await remote.press(key)
+            case .powerOn: try await remote.powerOn()
+            case .powerOff: try await remote.powerOff()
+            case .launch(let app): try await remote.launch(app)
+            }
+            status = .idle
+        } catch {
+            status = .failure(error.localizedDescription)
+        }
+    }
+
+    private func store(ip: String, mac: String) {
+        if ip != self.ip || mac != self.mac {
+            let old = remote
+            remote = nil
+            Task { await old?.disconnect() }
+        }
+        self.ip = ip
+        self.mac = mac
+        defaults.set(ip, forKey: "ip")
+        defaults.set(mac, forKey: "mac")
+    }
+
+    private func currentRemote() -> (any TVControlling)? {
+        if let remote { return remote }
+        guard let address = IPv4(ip) else {
+            showsSettings = true
+            status = .failure("Enter the TV's IP address first.")
+            return nil
+        }
+        remote = factory(address, MACAddress(mac))
+        return remote
+    }
+}
