@@ -78,6 +78,10 @@ final class RemoteModel {
         return true
     }
 
+    func dismissStatus() {
+        status = .idle
+    }
+
     /// Keeps the list of TVs on the network up to date until the task is cancelled.
     func discover() async {
         for await tvs in discovery() {

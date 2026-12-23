@@ -7,12 +7,21 @@ struct RootView: View {
     var body: some View {
         VStack(spacing: 12) {
             Header(model: model)
-            if model.showsSettings {
-                SettingsView(model: model)
-            } else {
-                RemoteView(model: model)
-            }
-            StatusLine(status: model.status)
+            // The menu bar window does not follow a change of height, so the remote always sets the size.
+            // While the settings cover it, it is disabled, which also turns its shortcuts off.
+            RemoteView(model: model)
+                .opacity(model.showsSettings ? 0 : 1)
+                .disabled(model.showsSettings)
+                .accessibilityHidden(model.showsSettings)
+                .overlay(alignment: .top) {
+                    if model.showsSettings {
+                        ScrollView { SettingsView(model: model) }
+                            .scrollBounceBehavior(.basedOnSize)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    StatusLine(status: model.status) { model.dismissStatus() }
+                }
         }
         .padding(16)
         .frame(width: 272)
@@ -163,11 +172,13 @@ struct SettingsView: View {
                 Button {
                     Task { await model.choose(tv) }
                 } label: {
-                    Text("\(tv.name)  ·  \(tv.host.description)")
-                        .lineLimit(1)
-                        .padding(.horizontal, 12)
+                    VStack(spacing: 1) {
+                        Text(tv.name).lineLimit(1)
+                        Text(tv.host.description).font(.system(size: 11)).opacity(0.7)
+                    }
+                    .padding(.horizontal, 12)
                 }
-                .buttonStyle(PillButtonStyle(filled: tv.host.description == model.ip))
+                .buttonStyle(PillButtonStyle(filled: tv.host.description == model.ip, height: 44))
             }
             field("TV IP address", text: $ip, example: "192.168.1.50")
             field("MAC address", text: $mac, example: "filled in from the TV")
@@ -216,24 +227,38 @@ struct SettingsView: View {
     }
 }
 
+/// Laid over the bottom of the window, so showing it never changes the window's size.
 struct StatusLine: View {
     let status: Status
+    let dismiss: () -> Void
 
     var body: some View {
         switch status {
         case .idle: EmptyView()
-        case .busy(let text): line(text, Theme.muted)
-        case .success(let text): line(text, Theme.accent)
-        case .failure(let text): line(text, Theme.danger)
+        case .busy(let text): card(text, Theme.muted)
+        case .success(let text):
+            card(text, Theme.accent)
+                .task(id: text) {
+                    guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+                    dismiss()
+                }
+        case .failure(let text): card(text, Theme.danger)
         }
     }
 
-    private func line(_ text: String, _ color: Color) -> some View {
-        Text(text)
-            .font(.system(size: 12))
-            .foregroundStyle(color)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity)
+    private func card(_ text: String, _ color: Color) -> some View {
+        Button(action: dismiss) {
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(color)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(10)
+                .background(Theme.subtle, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
+        }
+        .buttonStyle(.plain)
+        .help("Click to hide")
     }
 }

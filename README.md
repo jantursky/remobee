@@ -59,6 +59,8 @@ type its IP address and press **Save and test**. The MAC address is read from th
 RemoBee; choose **Allow**. macOS also asks for access to the local network.
 
 The build is signed ad hoc, so macOS may ask for Keychain access again after you rebuild.
+With a Developer ID certificate, `sh publish.sh install` signs the app and copies it to
+`/Applications`.
 
 ## Keyboard shortcuts
 

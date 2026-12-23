@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import RemoBeeKit
 import SwiftUI
@@ -112,6 +113,23 @@ struct RemoteModelTests {
         // The old TV's address for waking it must not carry over.
         #expect(model.mac.isEmpty)
         #expect(!model.showsSettings)
+    }
+
+    @Test func theWindowKeepsItsSizeInEveryState() async {
+        let model = model(StubTV(failure: .rejected))
+        func height() -> CGFloat {
+            NSHostingView(rootView: RootView(model: model)).fittingSize.height
+        }
+        model.save(ip: "192.168.1.50", mac: "")
+        let remote = height()
+
+        await model.discover()
+        model.showsSettings = true
+        #expect(height() == remote)
+        await model.perform(.key(.up))
+        #expect(height() == remote)
+        model.dismissStatus()
+        #expect(model.status == .idle)
     }
 
     @Test func shortcutNames() {
