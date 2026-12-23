@@ -8,6 +8,8 @@ A small macOS menu bar remote for Samsung Smart TVs, with `RemoBeeKit`, the Swif
 package behind it. It talks to the TV directly over your local network. There is no
 cloud service and no account.
 
+[Docs](https://remobee-docs.vercel.app) · [Download](https://github.com/jantursky/remobee/releases/latest) · [Changelog](CHANGELOG.md)
+
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/remote-dark.png">

@@ -11,6 +11,7 @@ const inter = { name: "Inter", variants: [face(400), face(500), face(600), face(
 export default defineConfig({
   title: "RemoBee",
   description: "A macOS menu bar remote for Samsung Smart TVs, with a Swift package.",
+  deployment: { site: "https://remobee-docs.vercel.app" },
   logo: { image: "/logo.svg", text: "RemoBee" },
   github: { owner: "jantursky", repo: "remobee", branch: "main", dir: "apps/docs" },
   footer: { copyright: "MIT License. Not affiliated with or endorsed by Samsung." },
