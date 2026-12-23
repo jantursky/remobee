@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/assets/banner.svg" alt="RemoBee: samsung tv remote for your mac" width="420">
+</p>
+
 # RemoBee
 
 A small macOS menu bar remote for Samsung Smart TVs, with `RemoBeeKit`, the Swift
