@@ -1,12 +1,14 @@
 #!/bin/sh
 # Local publishing commands.
 #
-#   sh publish.sh 1.1.0            release: checks, version, commit, tag, push
+#   sh publish.sh 1.1.0            release: sign, notarize, tag, push, GitHub release
 #   sh publish.sh 1.1.0 --dry-run  the same checks, changes nothing
 #   sh publish.sh install          build, sign and install into /Applications
 #   sh publish.sh docs             deploy the documentation to Vercel
 #
-# A pushed tag starts the Release workflow, which signs, notarizes and publishes the app.
+# A release is built on this Mac. It needs a Developer ID certificate in the keychain and the
+# notarization login, stored once with:
+#   xcrun notarytool store-credentials remobee-notary --team-id <team> --apple-id <email>
 set -eu
 cd "$(dirname "$0")"
 
@@ -20,8 +22,12 @@ usage() {
   exit 1
 }
 
+developer_id() {
+  echo "${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ {print $2; exit}')}"
+}
+
 install_app() {
-  identity="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ {print $2; exit}')}"
+  identity="$(developer_id)"
   SIGN_IDENTITY="${identity:--}" sh build.sh
   pkill -f '/Applications/RemoBee.app/Contents/MacOS/RemoBee' || true
   rm -rf /Applications/RemoBee.app
@@ -54,6 +60,13 @@ release() {
     [ -n "$notes" ] || fail "describe the changes under [Unreleased] in CHANGELOG.md first"
   fi
 
+  identity="$(developer_id)"
+  [ -n "$identity" ] || fail "no Developer ID Application certificate in the keychain"
+  profile="${NOTARY_PROFILE:-remobee-notary}"
+  xcrun notarytool history --keychain-profile "$profile" >/dev/null 2>&1 ||
+    fail "no working notarization login '$profile', see the top of publish.sh"
+  gh auth status --active >/dev/null 2>&1 || fail "sign in with: gh auth login"
+
   swift format lint -r Sources Tests --strict
   sh scripts/coverage.sh
   sh build.sh
@@ -66,6 +79,8 @@ release() {
   read -r answer
   [ "$answer" = y ] || fail "cancelled"
 
+  # Nothing is committed until Apple accepts the build, so a failure leaves no trace.
+  trap 'git checkout --quiet -- Support/Info.plist CHANGELOG.md; rm -f CHANGELOG.tmp' EXIT
   plist=Support/Info.plist
   if [ "$(plutil -extract CFBundleShortVersionString raw "$plist")" != "$version" ]; then
     build=$(($(plutil -extract CFBundleVersion raw "$plist") + 1))
@@ -77,10 +92,21 @@ release() {
     awk -v heading="## [$version] - $(date +%F)" '{ print } /^## \[Unreleased\]/ { print ""; print heading }' CHANGELOG.md >CHANGELOG.tmp
     mv CHANGELOG.tmp CHANGELOG.md
   fi
+
+  SIGN_IDENTITY="$identity" sh build.sh
+  zip="build/RemoBee-$version.zip"
+  ditto -c -k --keepParent build/RemoBee.app "$zip"
+  xcrun notarytool submit "$zip" --keychain-profile "$profile" --wait | tee build/notary.log
+  grep -q "status: Accepted" build/notary.log || fail "Apple did not accept the build"
+  xcrun stapler staple build/RemoBee.app
+  ditto -c -k --keepParent build/RemoBee.app "$zip" # again, now with the ticket inside
+  awk -v v="$version" '/^## \[/ { on = index($0, "[" v "]") > 0; next } on' CHANGELOG.md >build/notes.md
+
   git diff --quiet || git commit -qam "Release $version"
+  trap - EXIT
   git tag -a "$version" -m "Release $version"
   git push --atomic origin main "$version"
-  echo "Pushed $version. Follow the release with: gh run watch"
+  gh release create "$version" "$zip" --verify-tag --title "$version" --notes-file build/notes.md
 }
 
 case "${1:-}" in

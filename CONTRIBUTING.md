@@ -13,11 +13,16 @@ network side. Never commit a real IP address, MAC address or token.
 
 ## Releases
 
-Run `sh publish.sh 1.2.3 --dry-run`, then the same command without `--dry-run`. It sets the
-version, updates the changelog, tags and pushes. The release workflow
-signs the app with the Developer ID in the `MACOS_CERT_P12` and `MACOS_CERT_PASSWORD` secrets,
-notarizes it with `NOTARY_APPLE_ID` and `NOTARY_PASSWORD`, and attaches the zip to a GitHub
-release. Run the workflow by hand to try the build without releasing.
+Releases are built on a maintainer's Mac, with a Developer ID certificate in the keychain.
+Store the notarization login once:
+
+```sh
+xcrun notarytool store-credentials remobee-notary --team-id <team> --apple-id <email>
+```
+
+Then run `sh publish.sh 1.2.3 --dry-run`, and the same command without `--dry-run`. It signs and
+notarizes the app, sets the version, updates the changelog, tags, pushes and creates the GitHub
+release with the zip attached.
 
 `sh publish.sh install` installs a signed build on your Mac, and `sh publish.sh docs` deploys the
 documentation once `apps/docs` is linked to a Vercel project.
