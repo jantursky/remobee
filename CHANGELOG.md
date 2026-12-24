@@ -5,6 +5,8 @@ follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-24
+
 ### Added
 
 - Appearance in the settings: System, Light or Dark.
