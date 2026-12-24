@@ -58,15 +58,18 @@ enum ChannelEvent: Equatable {
 
 enum Command {
     static func click(_ key: TVKey) -> String {
-        let payload: [String: Any] = [
-            "method": "ms.remote.control",
-            "params": [
-                "Cmd": "Click",
-                "DataOfCmd": key.rawValue,
-                "Option": "false",
-                "TypeOfRemote": "SendRemoteKey",
-            ],
-        ]
+        control(["Cmd": "Click", "DataOfCmd": key.rawValue, "Option": "false", "TypeOfRemote": "SendRemoteKey"])
+    }
+
+    /// Replaces the content of the text field that has focus on the TV.
+    static func input(_ text: String) -> String {
+        control(["Cmd": Data(text.utf8).base64EncodedString(), "DataOfCmd": "base64", "TypeOfRemote": "SendInputString"])
+    }
+
+    static let inputEnd = control(["TypeOfRemote": "SendInputEnd"])
+
+    private static func control(_ params: [String: String]) -> String {
+        let payload: [String: Any] = ["method": "ms.remote.control", "params": params]
         // A dictionary of strings always serializes.
         let data = try! JSONSerialization.data(withJSONObject: payload, options: .sortedKeys)
         return String(decoding: data, as: UTF8.self)

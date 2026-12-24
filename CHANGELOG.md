@@ -5,6 +5,12 @@ follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Channel up and down, as buttons, on Page Up and Page Down, and as `TVKey` cases.
+- Rewind, play, pause and fast forward, and the number keys from the Mac keyboard.
+- Typing on the TV (⌘T), and `TVRemote.type(_:)`.
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

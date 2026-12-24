@@ -5,6 +5,7 @@ import RemoBeeKit
 /// What the views need from a TV.
 protocol TVControlling: Sendable {
     func press(_ key: TVKey) async throws
+    func type(_ text: String) async throws
     func powerOn() async throws
     func powerOff() async throws
     func launch(_ app: TVApp) async throws
@@ -16,6 +17,7 @@ extension TVRemote: TVControlling {}
 
 enum RemoteAction: Equatable {
     case key(TVKey)
+    case text(String)
     case powerOn
     case powerOff
     case launch(TVApp)
@@ -38,7 +40,13 @@ final class RemoteModel {
     private(set) var status = Status.idle
     private(set) var ip: String
     private(set) var mac: String
-    var showsSettings: Bool
+    var showsSettings: Bool {
+        didSet { if showsSettings { showsKeyboard = false } }
+    }
+    /// The text field covers the remote, so typing does not press remote keys.
+    var showsKeyboard = false {
+        didSet { if showsKeyboard { showsSettings = false } }
+    }
     private(set) var found: [DiscoveredTV] = []
 
     private let defaults: UserDefaults
@@ -117,11 +125,12 @@ final class RemoteModel {
         case .powerOn: status = .busy("Turning the TV on…")
         case .powerOff: status = .busy("Turning the TV off…")
         case .launch(let app): status = .busy("Opening \(app.rawValue)…")
-        case .key: break
+        case .key, .text: break
         }
         do {
             switch action {
             case .key(let key): try await remote.press(key)
+            case .text(let text): try await remote.type(text)
             case .powerOn: try await remote.powerOn()
             case .powerOff: try await remote.powerOff()
             case .launch(let app): try await remote.launch(app)

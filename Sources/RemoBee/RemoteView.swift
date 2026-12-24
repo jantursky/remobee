@@ -10,13 +10,15 @@ struct RootView: View {
             // The menu bar window does not follow a change of height, so the remote always sets the size.
             // While the settings cover it, it is disabled, which also turns its shortcuts off.
             RemoteView(model: model)
-                .opacity(model.showsSettings ? 0 : 1)
-                .disabled(model.showsSettings)
-                .accessibilityHidden(model.showsSettings)
+                .opacity(isCovered ? 0 : 1)
+                .disabled(isCovered)
+                .accessibilityHidden(isCovered)
                 .overlay(alignment: .top) {
                     if model.showsSettings {
                         ScrollView { SettingsView(model: model) }
                             .scrollBounceBehavior(.basedOnSize)
+                    } else if model.showsKeyboard {
+                        KeyboardView(model: model)
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -27,6 +29,8 @@ struct RootView: View {
         .frame(width: 272)
         .background(Theme.canvas)
     }
+
+    private var isCovered: Bool { model.showsSettings || model.showsKeyboard }
 }
 
 private struct Header: View {
@@ -38,6 +42,15 @@ private struct Header: View {
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(Theme.accent)
             Spacer()
+            Button {
+                model.showsKeyboard.toggle()
+            } label: {
+                Image(systemName: model.showsKeyboard ? "xmark" : "keyboard")
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut("t")
+            .help(model.showsKeyboard ? "Close keyboard (⌘T)" : "Type on the TV (⌘T)")
+            .accessibilityLabel(model.showsKeyboard ? "Close keyboard" : "Type on the TV")
             Button {
                 model.showsSettings.toggle()
             } label: {
@@ -82,10 +95,34 @@ struct RemoteView: View {
                 icon("speaker.plus", "Volume up", .key(.volumeUp), "+")
             }
             HStack(spacing: 8) {
+                button("CH −", .key(.channelDown), .pageDown)
+                button("CH +", .key(.channelUp), .pageUp)
+            }
+            HStack(spacing: 8) {
+                icon("backward", "Rewind", .key(.rewind), "[")
+                icon("play", "Play", .key(.play), .space)
+                icon("pause", "Pause", .key(.pause), "p")
+                icon("forward", "Fast forward", .key(.fastForward), "]")
+            }
+            HStack(spacing: 8) {
                 button("Netflix", .launch(.netflix), "n")
                 button("YouTube", .launch(.youTube), "y")
             }
         }
+        .background { digits }
+    }
+
+    /// The number keys have no buttons, only the keyboard presses them.
+    private var digits: some View {
+        let keys: [TVKey] = [.digit0, .digit1, .digit2, .digit3, .digit4, .digit5, .digit6, .digit7, .digit8, .digit9]
+        return ZStack {
+            ForEach(Array(keys.enumerated()), id: \.offset) { number, key in
+                Button("\(number)") { run(.key(key)) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: [])
+            }
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     private var directionPad: some View {
@@ -149,11 +186,46 @@ enum Shortcut {
             case .downArrow: "↓"
             case .leftArrow: "←"
             case .rightArrow: "→"
+            case .pageUp: "Page Up"
+            case .pageDown: "Page Down"
             case .return: "Return"
+            case .space: "Space"
             case .delete: "Delete"
             default: String(key.character).uppercased()
             }
         return modifiers.contains(.command) ? "⌘\(name)" : name
+    }
+}
+
+struct KeyboardView: View {
+    let model: RemoteModel
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Type on the TV")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+            TextField("Text", text: $text, prompt: Text("Search, password…"))
+                .textFieldStyle(.plain)
+                .labelsHidden()
+                .autocorrectionDisabled()
+                .padding(.horizontal, 12)
+                .frame(height: 32)
+                .background(Theme.subtle, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
+                .focused($focused)
+            Button("Send") { Task { await model.perform(.text(text)) } }
+                .buttonStyle(PillButtonStyle())
+                .keyboardShortcut(.defaultAction)
+                .disabled(text.isEmpty)
+            Text("Open a text field on the TV first. Sending replaces what is in it.")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onAppear { focused = true }
     }
 }
 

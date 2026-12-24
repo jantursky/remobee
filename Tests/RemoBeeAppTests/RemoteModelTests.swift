@@ -21,6 +21,7 @@ private final class StubTV: TVControlling {
     }
 
     func press(_ key: TVKey) async throws { try record(key.rawValue) }
+    func type(_ text: String) async throws { try record("type \(text)") }
     func powerOn() async throws { try record("powerOn") }
     func powerOff() async throws { try record("powerOff") }
     func launch(_ app: TVApp) async throws { try record(app.rawValue) }
@@ -70,11 +71,11 @@ struct RemoteModelTests {
         let model = model(tv)
         model.save(ip: "192.168.1.50", mac: "")
 
-        for action: RemoteAction in [.key(.mute), .powerOn, .powerOff, .launch(.netflix)] {
+        for action: RemoteAction in [.key(.mute), .text("news"), .powerOn, .powerOff, .launch(.netflix)] {
             await model.perform(action)
         }
 
-        #expect(tv.calls.withLock { $0 } == ["KEY_MUTE", "powerOn", "powerOff", "Netflix"])
+        #expect(tv.calls.withLock { $0 } == ["KEY_MUTE", "type news", "powerOn", "powerOff", "Netflix"])
         #expect(model.status == .idle)
     }
 
@@ -130,6 +131,14 @@ struct RemoteModelTests {
         #expect(height() == remote)
         model.dismissStatus()
         #expect(model.status == .idle)
+    }
+
+    @Test func onlyOneThingCoversTheRemote() {
+        let model = model(StubTV())
+        model.showsKeyboard = true
+        #expect(!model.showsSettings)
+        model.showsSettings = true
+        #expect(!model.showsKeyboard)
     }
 
     @Test func shortcutNames() {

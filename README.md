@@ -28,7 +28,9 @@ encrypted WebSocket on port 8002 should work, but none has been tried yet.
 
 - Finds the TV on your network with Bonjour, so there is no address to type.
 - Turns the TV on (Wake-on-LAN) and off.
-- Volume, mute, arrows, OK, Back, Home and Source.
+- Volume, mute, channel up and down, arrows, OK, Back, Home and Source.
+- Rewind, play, pause, fast forward and the number keys.
+- Type on the TV from the Mac keyboard into the field that has focus there.
 - Starts Netflix and YouTube.
 - Keeps the TV's token in the macOS Keychain.
 - Tells you why something failed, for example the TV is off or it refused the connection.
@@ -82,6 +84,10 @@ These work while the window is open.
 | Delete | Back |
 | H / S | Home / Source |
 | + / - / M | Volume up / down / mute |
+| Page Up / Page Down | Channel up / down |
+| [ / Space / P / ] | Rewind / play / pause / fast forward |
+| 0 to 9 | Number keys |
+| ⌘T | Type on the TV |
 | N / Y | Netflix / YouTube |
 | ⌘, / ⌘Q | Settings / Quit |
 

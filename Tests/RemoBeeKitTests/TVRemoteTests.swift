@@ -37,6 +37,17 @@ struct TVRemoteTests {
         #expect(tokens.token(for: "127.0.0.1") == "12345678")
     }
 
+    @Test func typesTextAsBase64AndEndsTheInput() async throws {
+        let tv = try await FakeTV()
+
+        try await remote(tv).type("čaj")
+
+        #expect(await eventually { tv.commands.count == 2 })
+        #expect(tv.commands[0].contains(#""TypeOfRemote":"SendInputString""#))
+        #expect(tv.commands[0].contains(Data("čaj".utf8).base64EncodedString().replacingOccurrences(of: "/", with: #"\/"#)))
+        #expect(tv.commands[1].contains(#""TypeOfRemote":"SendInputEnd""#))
+    }
+
     @Test func concurrentPressesShareTheHandshake() async throws {
         let tv = try await FakeTV()
         let remote = remote(tv)

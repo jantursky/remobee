@@ -44,7 +44,17 @@ public actor TVRemote {
     // MARK: - Actions
 
     public func press(_ key: TVKey) async throws {
-        let command = URLSessionWebSocketTask.Message.string(Command.click(key))
+        try await send(Command.click(key))
+    }
+
+    /// Types into the text field that has focus on the TV. Without one the TV ignores it.
+    public func type(_ text: String) async throws {
+        try await send(Command.input(text))
+        try await send(Command.inputEnd)
+    }
+
+    private func send(_ text: String) async throws {
+        let command = URLSessionWebSocketTask.Message.string(text)
         let connection = try await connection()
         do {
             try await connection.send(command)
