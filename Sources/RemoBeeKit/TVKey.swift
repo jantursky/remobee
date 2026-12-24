@@ -34,12 +34,20 @@ public enum TVKey: String, CaseIterable, Sendable {
 public enum TVApp: String, CaseIterable, Sendable {
     case netflix = "Netflix"
     case youTube = "YouTube"
+    case primeVideo = "Prime Video"
+    case disneyPlus = "Disney+"
+    case spotify = "Spotify"
+    case appleTV = "Apple TV"
 
     /// Application ids differ between model years, so they are tried in order.
     var identifiers: [String] {
         switch self {
         case .netflix: ["3201907018807", "11101200001"]
         case .youTube: ["111299001912"]
+        case .primeVideo: ["3201910019365", "3201512006785"]
+        case .disneyPlus: ["3201901017640", "3202009021709", "3202204027038"]
+        case .spotify: ["3201606009684"]
+        case .appleTV: ["3201807016597"]
         }
     }
 }

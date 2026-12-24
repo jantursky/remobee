@@ -35,6 +35,13 @@ enum Appearance: String, CaseIterable {
     case system, light, dark
 }
 
+extension TVKey {
+    /// Keys that keep being sent while their button is held.
+    var repeats: Bool {
+        [.volumeUp, .volumeDown, .channelUp, .channelDown, .up, .down, .left, .right].contains(self)
+    }
+}
+
 /// State of the menu bar window. Every network call is awaited, so the window never blocks.
 @MainActor
 @Observable
@@ -47,6 +54,9 @@ final class RemoteModel {
     private(set) var mac: String
     /// Name of the chosen TV, empty until the TV or the network has told it.
     private(set) var name: String
+    /// The app buttons at the bottom of the remote, in their order.
+    private(set) var apps: [TVApp]
+    static let appSlots = 5
     var appearance: Appearance {
         didSet { defaults.set(appearance.rawValue, forKey: "appearance") }
     }
@@ -63,6 +73,7 @@ final class RemoteModel {
     private let factory: Factory
     private let discovery: Discovery
     private var remote: (any TVControlling)?
+    private var sending: Set<TVKey> = []
 
     init(
         defaults: UserDefaults = .standard,
@@ -75,6 +86,8 @@ final class RemoteModel {
         ip = defaults.string(forKey: "ip") ?? ""
         mac = defaults.string(forKey: "mac") ?? ""
         name = defaults.string(forKey: "name") ?? ""
+        let stored = defaults.stringArray(forKey: "apps")?.compactMap(TVApp.init)
+        apps = Array((stored ?? [.netflix, .youTube, .primeVideo, .disneyPlus, .spotify]).prefix(Self.appSlots))
         appearance = defaults.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
         showsSettings = (defaults.string(forKey: "ip") ?? "").isEmpty
     }
@@ -96,6 +109,16 @@ final class RemoteModel {
         showsSettings = false
         status = .idle
         return true
+    }
+
+    /// Adds the app behind the others, or removes it. Nothing is added when every slot is taken.
+    func toggle(_ app: TVApp) {
+        if apps.contains(app) {
+            apps.removeAll { $0 == app }
+        } else if apps.count < Self.appSlots {
+            apps.append(app)
+        }
+        defaults.set(apps.map(\.rawValue), forKey: "apps")
     }
 
     func dismissStatus() {
@@ -142,6 +165,14 @@ final class RemoteModel {
 
     func perform(_ action: RemoteAction) async {
         guard let remote = currentRemote() else { return }
+        // A held key repeats. While the TV is slow to take one, further repeats are dropped,
+        // or they would all arrive at once, for example as a jump in volume.
+        var held: TVKey?
+        if case .key(let key) = action, key.repeats {
+            guard sending.insert(key).inserted else { return }
+            held = key
+        }
+        defer { if let held { sending.remove(held) } }
         // Plain keys stay silent unless they fail, so the status line does not flicker.
         switch action {
         case .powerOn: status = .busy("Turning the TV on…")

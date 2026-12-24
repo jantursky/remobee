@@ -13,7 +13,7 @@ cloud service and no account.
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/remote-dark.png">
-    <img src=".github/assets/remote-light.png" alt="The RemoBee window: power buttons, direction wheel, volume and channel rockers, playback, Netflix and YouTube" width="272">
+    <img src=".github/assets/remote-light.png" alt="The RemoBee window: power buttons, direction wheel, volume and channel rockers, playback and five app buttons" width="272">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/settings-dark.png">
@@ -34,8 +34,9 @@ encrypted WebSocket on port 8002 should work, but none has been tried yet.
 - Turns the TV on (Wake-on-LAN) and off.
 - Volume, mute, channel up and down, arrows, OK, Back, Home and Source.
 - Rewind, play, pause, fast forward and the number keys.
+- Hold a volume, channel or arrow button to repeat it.
 - Type on the TV from the Mac keyboard into the field that has focus there.
-- Starts Netflix and YouTube.
+- Starts Netflix, YouTube, Prime Video, Disney+, Spotify or Apple TV from five buttons you choose.
 - Light and dark, following macOS or set in the settings.
 - Keeps the TV's token in the macOS Keychain.
 - Tells you why something failed, for example the TV is off or it refused the connection.
@@ -93,7 +94,8 @@ These work while the window is open.
 | [ / Space / P / ] | Rewind / play / pause / fast forward |
 | 0 to 9 | Number keys |
 | ⌘T | Type on the TV |
-| N / Y | Netflix / YouTube |
+| N / Y / A | Netflix / YouTube / Prime Video |
+| D / F / V | Disney+ / Spotify / Apple TV |
 | ⌘, / ⌘Q | Settings / Quit |
 
 ## RemoBeeKit

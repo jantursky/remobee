@@ -5,6 +5,13 @@ follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Prime Video, Disney+, Spotify and Apple TV, also as `TVApp` cases.
+- Five app buttons at the bottom of the remote, chosen in the settings.
+- Volume, channel and arrow buttons repeat while held.
+- Buttons light up when pressed, also from the Mac keyboard, with a tap on Force Touch trackpads.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

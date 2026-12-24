@@ -19,7 +19,7 @@ enum Theme {
     static let dangerSurface = dynamic(light: 0xFCE4E4, dark: 0x3A2224)
     static let dangerInk = dynamic(light: 0x7F151B, dark: 0xFFD9DA)
 
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+    static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in
                 let value = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
@@ -51,6 +51,10 @@ struct KeyButtonStyle<Outline: Shape>: ButtonStyle {
     var height: CGFloat
     var fill = Theme.surface
     var text = Theme.ink
+    /// Shows the key as pressed, for presses that did not come from the pointer.
+    var lit = false
+    /// Off for keys that are part of a bigger shape and would come loose from it.
+    var shrinks = true
 
     func makeBody(configuration: Configuration) -> some View {
         Key(configuration: configuration, style: self)
@@ -58,18 +62,53 @@ struct KeyButtonStyle<Outline: Shape>: ButtonStyle {
 
     private struct Key: View {
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var hovering = false
         let configuration: ButtonStyleConfiguration
         let style: KeyButtonStyle
+
+        private var isDown: Bool { configuration.isPressed || style.lit }
 
         var body: some View {
             configuration.label
                 .foregroundStyle(style.text)
                 .frame(maxWidth: style.width ?? .infinity, minHeight: style.height)
                 .background(style.fill, in: style.shape)
-                .overlay(style.shape.fill(Theme.ink.opacity(configuration.isPressed ? 0.12 : 0)))
+                .overlay(style.shape.fill(Theme.ink.opacity(isDown ? 0.18 : hovering && isEnabled ? 0.1 : 0)))
+                .scaleEffect(isDown && style.shrinks && !reduceMotion ? 0.93 : 1)
+                // Down at once, back slowly, so even a quick click is seen.
+                .animation(isDown ? nil : .easeOut(duration: 0.25), value: isDown)
+                .animation(.easeInOut(duration: 0.2), value: hovering)
+                // Not `onHover`: that takes the whole frame, and the arrows of the wheel share one.
+                .onContinuousHover { phase in
+                    guard case .active(let point) = phase, let width = style.width else {
+                        if case .active = phase { hovering = true } else { hovering = false }
+                        return
+                    }
+                    let frame = CGRect(x: 0, y: 0, width: width, height: style.height)
+                    hovering = style.shape.path(in: frame).contains(point)
+                }
                 .contentShape(style.shape)
                 .opacity(isEnabled ? 1 : 0.4)
         }
+    }
+}
+
+/// A quarter of the ring around the OK key.
+struct RingSector: Shape {
+    /// Where the middle of the quarter points, clockwise from the right.
+    let direction: Angle
+    let hole: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let start = direction - .degrees(45)
+        let end = direction + .degrees(45)
+        var path = Path()
+        path.addArc(center: center, radius: min(rect.width, rect.height) / 2, startAngle: start, endAngle: end, clockwise: false)
+        path.addArc(center: center, radius: hole, startAngle: end, endAngle: start, clockwise: true)
+        path.closeSubpath()
+        return path
     }
 }
 

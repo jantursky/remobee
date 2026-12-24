@@ -51,6 +51,7 @@ struct SettingsView: View {
             .buttonStyle(.primary)
             .keyboardShortcut(.defaultAction)
             Note("Turn on \u{201C}Power on with mobile\u{201D} on the TV so RemoBee can wake it.")
+            appButtons
             VStack(alignment: .leading, spacing: 6) {
                 heading("Appearance")
                 Picker("Appearance", selection: $model.appearance) {
@@ -67,6 +68,37 @@ struct SettingsView: View {
             ip = model.ip
             mac = model.mac
         }
+    }
+
+    private var appButtons: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            heading("App buttons")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
+                ForEach(TVApp.allCases, id: \.self) { chip($0) }
+            }
+            Text("Up to \(RemoteModel.appSlots), shown in the order you pick them.")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func chip(_ app: TVApp) -> some View {
+        let place = model.apps.firstIndex(of: app)
+        return Button {
+            model.toggle(app)
+        } label: {
+            HStack(spacing: 6) {
+                Text(app.rawValue).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 0)
+                if let place {
+                    Text("\(place + 1)").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.mark)
+                }
+            }
+            .padding(.horizontal, 10)
+        }
+        .buttonStyle(KeyButtonStyle(shape: RoundedRectangle(cornerRadius: 8), height: 30, shrinks: false))
+        .disabled(place == nil && model.apps.count >= RemoteModel.appSlots)
+        .accessibilityAddTraits(place == nil ? [] : .isSelected)
     }
 
     @ViewBuilder private var televisions: some View {

@@ -32,6 +32,8 @@ private final class StubTV: TVControlling {
     func disconnect() async { calls.withLock { $0.append("disconnect") } }
 }
 
+/// Serialized, because the tests that press the mouse disturb each other when run side by side.
+@Suite(.serialized)
 @MainActor
 struct RemoteModelTests {
     private let defaults = UserDefaults(suiteName: "remobee-tests-\(UUID().uuidString)")!
@@ -152,6 +154,79 @@ struct RemoteModelTests {
         model.save(ip: "192.168.1.50", mac: "")
 
         #expect(model.name.isEmpty)
+    }
+
+    @Test func holdingAButtonSendsItsKeyAgainAndAgain() async throws {
+        let tv = StubTV()
+        let model = model(tv)
+        model.save(ip: "192.168.1.50", mac: "")
+        let view = NSHostingView(rootView: RootView(model: model))
+        view.frame.size = view.fittingSize
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        NSApplication.shared.setActivationPolicy(.accessory)
+        window.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(500))
+
+        func mouse(_ type: NSEvent.EventType) throws {
+            // The middle of the volume up half of the left rocker.
+            let event = try #require(
+                NSEvent.mouseEvent(
+                    with: type, location: NSPoint(x: 58, y: view.frame.height - 426), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            window.sendEvent(event)
+        }
+        try mouse(.leftMouseDown)
+        try await Task.sleep(for: .seconds(1.5))
+        try mouse(.leftMouseUp)
+        try await Task.sleep(for: .milliseconds(100))
+
+        let sent = tv.calls.withLock { $0 }.filter { $0 == "KEY_VOLUP" }.count
+        #expect(sent > 2, "sent \(sent) times")
+    }
+
+    /// Points are measured from the middle of the wheel, the corners of each quarter included.
+    @Test(arguments: [
+        (0.0, -80.0, "KEY_UP"), (0, 80, "KEY_DOWN"), (-80, 0, "KEY_LEFT"), (80, 0, "KEY_RIGHT"),
+        (78, -55, "KEY_RIGHT"), (55, -78, "KEY_UP"), (-78, 55, "KEY_LEFT"), (0, 0, "KEY_ENTER"),
+    ])
+    func eachPartOfTheWheelSendsItsOwnKey(x: Double, y: Double, key: String) async throws {
+        let tv = StubTV()
+        let model = model(tv)
+        model.save(ip: "192.168.1.50", mac: "")
+        let view = NSHostingView(rootView: RootView(model: model))
+        view.frame.size = view.fittingSize
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        NSApplication.shared.setActivationPolicy(.accessory)
+        window.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(300))
+
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            let event = try #require(
+                NSEvent.mouseEvent(
+                    with: type, location: NSPoint(x: 136 + x, y: view.frame.height - 214 - y), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            window.sendEvent(event)
+        }
+        try await Task.sleep(for: .milliseconds(200))
+
+        #expect(tv.calls.withLock { $0 }.filter { $0.hasPrefix("KEY_") } == [key])
+    }
+
+    @Test func keepsUpToFiveAppButtonsInTheChosenOrder() {
+        let first = model(StubTV())
+        #expect(first.apps == [.netflix, .youTube, .primeVideo, .disneyPlus, .spotify])
+
+        first.toggle(.appleTV)
+        #expect(!first.apps.contains(.appleTV), "every slot is taken")
+
+        first.toggle(.netflix)
+        first.toggle(.appleTV)
+
+        #expect(model(StubTV()).apps == [.youTube, .primeVideo, .disneyPlus, .spotify, .appleTV])
     }
 
     @Test func onlyOneThingCoversTheRemote() {

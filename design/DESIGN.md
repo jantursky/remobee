@@ -29,6 +29,7 @@ lists 16 px.
 
 - One amber button per screen: Power on, Send, Save and test.
 - Keys are filled, never outlined. A pressed key is shaded with the ink color.
+- The app buttons are the one place with other colors: each mark has its service's color.
 - The appearance follows macOS unless Light or Dark is chosen in the settings.
 
 ## Icon
