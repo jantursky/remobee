@@ -5,6 +5,8 @@ follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-24
+
 ### Added
 
 - Prime Video, Disney+, Spotify and Apple TV, also as `TVApp` cases.
