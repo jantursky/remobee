@@ -5,6 +5,8 @@ follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
 ### Added
 
 - Channel up and down, as buttons, on Page Up and Page Down, and as `TVKey` cases.
