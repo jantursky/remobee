@@ -5,7 +5,7 @@ struct RootView: View {
     let model: RemoteModel
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             Header(model: model)
             // The menu bar window does not follow a change of height, so the remote always sets the size.
             // While the settings cover it, it is disabled, which also turns its shortcuts off.
@@ -25,9 +25,14 @@ struct RootView: View {
                     StatusLine(status: model.status) { model.dismissStatus() }
                 }
         }
-        .padding(16)
+        .padding(14)
         .frame(width: 272)
+        .foregroundStyle(Theme.ink)
         .background(Theme.canvas)
+        .onChange(of: model.appearance, initial: true) {
+            NSApplication.shared.appearance = model.appearance.appKit
+        }
+        .task(id: model.ip) { await model.refreshName() }
     }
 
     private var isCovered: Bool { model.showsSettings || model.showsKeyboard }
@@ -37,40 +42,67 @@ private struct Header: View {
     let model: RemoteModel
 
     var body: some View {
-        HStack {
-            Text("RemoBee")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(Theme.accent)
-            Spacer()
-            Button {
-                model.showsKeyboard.toggle()
-            } label: {
-                Image(systemName: model.showsKeyboard ? "xmark" : "keyboard")
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                if !model.name.isEmpty, !model.showsSettings {
+                    Text(model.name)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
             }
-            .buttonStyle(.plain)
-            .keyboardShortcut("t")
-            .help(model.showsKeyboard ? "Close keyboard (⌘T)" : "Type on the TV (⌘T)")
-            .accessibilityLabel(model.showsKeyboard ? "Close keyboard" : "Type on the TV")
-            Button {
-                model.showsSettings.toggle()
-            } label: {
-                Image(systemName: model.showsSettings ? "xmark" : "gearshape")
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(",")
-            .help(model.showsSettings ? "Close settings (⌘,)" : "Settings (⌘,)")
-            .accessibilityLabel(model.showsSettings ? "Close settings" : "Settings")
+            Spacer(minLength: 0)
+            toggle(
+                isOpen: model.showsKeyboard, symbol: "keyboard", key: "t",
+                open: "Type on the TV", close: "Close keyboard"
+            ) { model.showsKeyboard.toggle() }
+            toggle(
+                isOpen: model.showsSettings, symbol: "slider.horizontal.3", key: ",",
+                open: "Settings", close: "Close settings"
+            ) { model.showsSettings.toggle() }
             Button {
                 NSApplication.shared.terminate(nil)
             } label: {
-                Image(systemName: "power.circle")
+                symbol("rectangle.portrait.and.arrow.right")
             }
             .buttonStyle(.plain)
             .keyboardShortcut("q")
             .help("Quit RemoBee (⌘Q)")
             .accessibilityLabel("Quit RemoBee")
         }
-        .foregroundStyle(Theme.muted)
+        .frame(height: 30)
+    }
+
+    private var title: String {
+        if model.showsSettings { return model.ip.isEmpty ? "RemoBee" : "Settings" }
+        return model.showsKeyboard ? "Type on the TV" : "RemoBee"
+    }
+
+    private func toggle(
+        isOpen: Bool,
+        symbol name: String,
+        key: KeyEquivalent,
+        open: String,
+        close: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            symbol(isOpen ? "xmark" : name)
+                .background(isOpen ? Theme.surface : .clear, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(key)
+        .help("\(isOpen ? close : open) (\(Shortcut.label(key, .command)))")
+        .accessibilityLabel(isOpen ? close : open)
+    }
+
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 14))
+            .frame(width: 26, height: 26)
+            .contentShape(Circle())
     }
 }
 
@@ -78,35 +110,37 @@ struct RemoteView: View {
     let model: RemoteModel
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                button("Power on", .powerOn, "p", modifiers: .command, filled: true)
-                button("Power off", .powerOff, "o", modifiers: .command)
+        VStack(spacing: 14) {
+            power
+            directionWheel
+            HStack {
+                round("arrow.uturn.backward", "Back", .key(.back), .delete)
+                Spacer()
+                round("house", "Home", .key(.home), "h")
+                Spacer()
+                round("rectangle.on.rectangle", "Source", .key(.source), "s")
             }
-            directionPad
-            HStack(spacing: 8) {
-                icon("arrow.uturn.backward", "Back", .key(.back), .delete)
-                icon("house", "Home", .key(.home), "h")
-                icon("rectangle.on.rectangle", "Source", .key(.source), "s")
+            .padding(.horizontal, 18)
+            HStack {
+                rocker("VOL") {
+                    half("plus", "Volume up", .key(.volumeUp), "+")
+                } bottom: {
+                    half("minus", "Volume down", .key(.volumeDown), "-")
+                }
+                Spacer()
+                round("speaker.slash", "Mute", .key(.mute), "m")
+                Spacer()
+                rocker("CH") {
+                    half("chevron.up", "Channel up", .key(.channelUp), .pageUp)
+                } bottom: {
+                    half("chevron.down", "Channel down", .key(.channelDown), .pageDown)
+                }
             }
+            .padding(.horizontal, 18)
+            playback
             HStack(spacing: 8) {
-                icon("speaker.minus", "Volume down", .key(.volumeDown), "-")
-                icon("speaker.slash", "Mute", .key(.mute), "m")
-                icon("speaker.plus", "Volume up", .key(.volumeUp), "+")
-            }
-            HStack(spacing: 8) {
-                button("CH −", .key(.channelDown), .pageDown)
-                button("CH +", .key(.channelUp), .pageUp)
-            }
-            HStack(spacing: 8) {
-                icon("backward", "Rewind", .key(.rewind), "[")
-                icon("play", "Play", .key(.play), .space)
-                icon("pause", "Pause", .key(.pause), "p")
-                icon("forward", "Fast forward", .key(.fastForward), "]")
-            }
-            HStack(spacing: 8) {
-                button("Netflix", .launch(.netflix), "n")
-                button("YouTube", .launch(.youTube), "y")
+                app("Netflix", .netflix, "n")
+                app("YouTube", .youTube, "y")
             }
         }
         .background { digits }
@@ -125,56 +159,143 @@ struct RemoteView: View {
         .accessibilityHidden(true)
     }
 
-    private var directionPad: some View {
-        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-            GridRow {
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                icon("chevron.up", "Up", .key(.up), .upArrow)
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+    private var power: some View {
+        HStack(spacing: 8) {
+            Button {
+                run(.powerOn)
+            } label: {
+                Label("Power on", systemImage: "power")
+                    .font(.system(size: 13, weight: .semibold))
             }
-            GridRow {
-                icon("chevron.left", "Left", .key(.left), .leftArrow)
-                button("OK", .key(.ok), .return, filled: true, height: 48)
-                icon("chevron.right", "Right", .key(.right), .rightArrow)
+            .buttonStyle(.primary)
+            .shortcut("Power on", "p", .command)
+            Button {
+                run(.powerOff)
+            } label: {
+                Text("Power off")
+                    .font(.system(size: 13, weight: .medium))
             }
-            GridRow {
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                icon("chevron.down", "Down", .key(.down), .downArrow)
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-            }
+            .buttonStyle(KeyButtonStyle(shape: Capsule(), height: 34))
+            .shortcut("Power off", "o", .command)
         }
-        .padding(12)
-        .background(Theme.subtle, in: .rect(cornerRadius: 24))
     }
 
-    private func button(
+    private var directionWheel: some View {
+        ZStack {
+            Circle().fill(Theme.surface)
+            arrow("chevron.up", "Up", .key(.up), .upArrow, width: 104, height: 52).offset(y: -78)
+            arrow("chevron.down", "Down", .key(.down), .downArrow, width: 104, height: 52).offset(y: 78)
+            arrow("chevron.left", "Left", .key(.left), .leftArrow, width: 52, height: 104).offset(x: -78)
+            arrow("chevron.right", "Right", .key(.right), .rightArrow, width: 52, height: 104).offset(x: 78)
+            Button {
+                run(.key(.ok))
+            } label: {
+                Text("OK").font(.system(size: 17, weight: .semibold))
+            }
+            .buttonStyle(KeyButtonStyle(shape: Circle(), width: 104, height: 104, fill: Theme.raised))
+            .frame(width: 104, height: 104)
+            .shortcut("OK", .return)
+        }
+        .frame(width: 208, height: 208)
+        .padding(.vertical, 4)
+    }
+
+    private var playback: some View {
+        HStack(spacing: 0) {
+            transport("backward.fill", "Rewind", .key(.rewind), "[")
+            transport("play.fill", "Play", .key(.play), .space)
+            transport("pause.fill", "Pause", .key(.pause), "p")
+            transport("forward.fill", "Fast forward", .key(.fastForward), "]")
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
+        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+    }
+
+    private func arrow(
+        _ symbol: String,
         _ title: String,
         _ action: RemoteAction,
         _ key: KeyEquivalent,
-        modifiers: EventModifiers = [],
-        filled: Bool = false,
-        height: CGFloat = 36
+        width: CGFloat,
+        height: CGFloat
     ) -> some View {
-        Button(title) { run(action) }
-            .buttonStyle(PillButtonStyle(filled: filled, height: height))
-            .keyboardShortcut(key, modifiers: modifiers)
-            .help("\(title) (\(Shortcut.label(key, modifiers)))")
-    }
-
-    private func icon(_ symbol: String, _ title: String, _ action: RemoteAction, _ key: KeyEquivalent) -> some View {
         Button {
             run(action)
         } label: {
-            Image(systemName: symbol)
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
         }
-        .buttonStyle(PillButtonStyle(height: 40))
-        .keyboardShortcut(key, modifiers: [])
-        .help("\(title) (\(Shortcut.label(key, [])))")
-        .accessibilityLabel(title)
+        .buttonStyle(KeyButtonStyle(shape: Capsule(), width: width, height: height, fill: .clear))
+        .frame(width: width, height: height)
+        .shortcut(title, key)
+    }
+
+    private func round(_ symbol: String, _ title: String, _ action: RemoteAction, _ key: KeyEquivalent) -> some View {
+        Button {
+            run(action)
+        } label: {
+            Image(systemName: symbol).font(.system(size: 17))
+        }
+        .buttonStyle(KeyButtonStyle(shape: Circle(), width: 52, height: 52))
+        .frame(width: 52)
+        .shortcut(title, key)
+    }
+
+    private func rocker(_ title: String, @ViewBuilder top: () -> some View, @ViewBuilder bottom: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            top()
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.muted)
+                .frame(height: 24)
+            bottom()
+        }
+        .frame(width: 52)
+        .background(Theme.surface, in: Capsule())
+    }
+
+    private func half(_ symbol: String, _ title: String, _ action: RemoteAction, _ key: KeyEquivalent) -> some View {
+        Button {
+            run(action)
+        } label: {
+            Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+        }
+        .buttonStyle(KeyButtonStyle(shape: Capsule(), width: 52, height: 48, fill: .clear))
+        .shortcut(title, key)
+    }
+
+    private func transport(_ symbol: String, _ title: String, _ action: RemoteAction, _ key: KeyEquivalent) -> some View {
+        Button {
+            run(action)
+        } label: {
+            Image(systemName: symbol).font(.system(size: 14))
+        }
+        .buttonStyle(KeyButtonStyle(shape: Capsule(), height: 36, fill: .clear))
+        .shortcut(title, key)
+    }
+
+    private func app(_ title: String, _ app: TVApp, _ key: KeyEquivalent) -> some View {
+        Button {
+            run(.launch(app))
+        } label: {
+            Text(title).font(.system(size: 13, weight: .medium))
+        }
+        .buttonStyle(KeyButtonStyle(shape: RoundedRectangle(cornerRadius: 8), height: 34))
+        .shortcut(title, key)
     }
 
     private func run(_ action: RemoteAction) {
         Task { await model.perform(action) }
+    }
+}
+
+extension View {
+    /// Keyboard shortcut of a remote key, shown in its tooltip and read out by VoiceOver.
+    fileprivate func shortcut(_ title: String, _ key: KeyEquivalent, _ modifiers: EventModifiers = []) -> some View {
+        keyboardShortcut(key, modifiers: modifiers)
+            .help("\(title) (\(Shortcut.label(key, modifiers)))")
+            .accessibilityLabel(title)
     }
 }
 
@@ -194,143 +315,5 @@ enum Shortcut {
             default: String(key.character).uppercased()
             }
         return modifiers.contains(.command) ? "⌘\(name)" : name
-    }
-}
-
-struct KeyboardView: View {
-    let model: RemoteModel
-    @State private var text = ""
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Type on the TV")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-            TextField("Text", text: $text, prompt: Text("Search, password…"))
-                .textFieldStyle(.plain)
-                .labelsHidden()
-                .autocorrectionDisabled()
-                .padding(.horizontal, 12)
-                .frame(height: 32)
-                .background(Theme.subtle, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
-                .focused($focused)
-            Button("Send") { Task { await model.perform(.text(text)) } }
-                .buttonStyle(PillButtonStyle())
-                .keyboardShortcut(.defaultAction)
-                .disabled(text.isEmpty)
-            Text("Open a text field on the TV first. Sending replaces what is in it.")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .onAppear { focused = true }
-    }
-}
-
-struct SettingsView: View {
-    let model: RemoteModel
-    @State private var ip = ""
-    @State private var mac = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            label("TVs on your network")
-            if model.found.isEmpty {
-                note("Looking for TVs… Turn yours on, or type its address below.")
-            }
-            ForEach(model.found) { tv in
-                Button {
-                    Task { await model.choose(tv) }
-                } label: {
-                    VStack(spacing: 1) {
-                        Text(tv.name).lineLimit(1)
-                        Text(tv.host.description).font(.system(size: 11)).opacity(0.7)
-                    }
-                    .padding(.horizontal, 12)
-                }
-                .buttonStyle(PillButtonStyle(filled: tv.host.description == model.ip, height: 44))
-            }
-            field("TV IP address", text: $ip, example: "192.168.1.50")
-            field("MAC address", text: $mac, example: "filled in from the TV")
-            Button("Save and test") {
-                guard model.save(ip: ip, mac: mac) else { return }
-                Task { await model.testConnection() }
-            }
-            .buttonStyle(PillButtonStyle())
-            .keyboardShortcut(.defaultAction)
-            note("Turn on \u{201C}Power on with mobile\u{201D} on the TV so RemoBee can wake it.")
-        }
-        .task { await model.discover() }
-        .onChange(of: model.ip) { ip = model.ip }
-        .onChange(of: model.mac) { mac = model.mac }
-        .onAppear {
-            ip = model.ip
-            mac = model.mac
-        }
-    }
-
-    private func label(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(Theme.accent)
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 11))
-            .foregroundStyle(Theme.muted)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func field(_ title: String, text: Binding<String>, example: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            label(title)
-            TextField(title, text: text, prompt: Text(example))
-                .textFieldStyle(.plain)
-                .labelsHidden()
-                .autocorrectionDisabled()
-                .padding(.horizontal, 12)
-                .frame(height: 32)
-                .background(Theme.subtle, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
-        }
-    }
-}
-
-/// Laid over the bottom of the window, so showing it never changes the window's size.
-struct StatusLine: View {
-    let status: Status
-    let dismiss: () -> Void
-
-    var body: some View {
-        switch status {
-        case .idle: EmptyView()
-        case .busy(let text): card(text, Theme.muted)
-        case .success(let text):
-            card(text, Theme.accent)
-                .task(id: text) {
-                    guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
-                    dismiss()
-                }
-        case .failure(let text): card(text, Theme.danger)
-        }
-    }
-
-    private func card(_ text: String, _ color: Color) -> some View {
-        Button(action: dismiss) {
-            Text(text)
-                .font(.system(size: 12))
-                .foregroundStyle(color)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                .padding(10)
-                .background(Theme.subtle, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
-        }
-        .buttonStyle(.plain)
-        .help("Click to hide")
     }
 }

@@ -30,6 +30,11 @@ enum Status: Equatable {
     case failure(String)
 }
 
+/// Light or dark, or whatever macOS uses.
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+}
+
 /// State of the menu bar window. Every network call is awaited, so the window never blocks.
 @MainActor
 @Observable
@@ -40,6 +45,11 @@ final class RemoteModel {
     private(set) var status = Status.idle
     private(set) var ip: String
     private(set) var mac: String
+    /// Name of the chosen TV, empty until the TV or the network has told it.
+    private(set) var name: String
+    var appearance: Appearance {
+        didSet { defaults.set(appearance.rawValue, forKey: "appearance") }
+    }
     var showsSettings: Bool {
         didSet { if showsSettings { showsKeyboard = false } }
     }
@@ -64,6 +74,8 @@ final class RemoteModel {
         self.factory = factory
         ip = defaults.string(forKey: "ip") ?? ""
         mac = defaults.string(forKey: "mac") ?? ""
+        name = defaults.string(forKey: "name") ?? ""
+        appearance = defaults.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
         showsSettings = (defaults.string(forKey: "ip") ?? "").isEmpty
     }
 
@@ -100,7 +112,16 @@ final class RemoteModel {
     /// Uses a TV found on the network. The MAC address is read from it again.
     func choose(_ tv: DiscoveredTV) async {
         guard save(ip: tv.host.description, mac: tv.host.description == ip ? mac : "") else { return }
+        store(name: tv.name)
         await testConnection()
+    }
+
+    /// Asks a TV set up earlier for its name. Silent, because the user did not ask for anything.
+    func refreshName() async {
+        guard name.isEmpty, !ip.isEmpty, let remote = currentRemote() else { return }
+        let asked = ip
+        guard let info = try? await remote.deviceInfo(), asked == ip else { return }
+        store(name: info.name)
     }
 
     /// Connects once to check the settings and fills in the MAC address the TV reports.
@@ -112,6 +133,7 @@ final class RemoteModel {
             if mac.isEmpty, let found = info.mac {
                 store(ip: ip, mac: found.description)
             }
+            store(name: info.name)
             status = .success("Found \(info.name)")
         } catch {
             status = .failure(error.localizedDescription)
@@ -141,7 +163,13 @@ final class RemoteModel {
         }
     }
 
+    private func store(name: String) {
+        self.name = name
+        defaults.set(name, forKey: "name")
+    }
+
     private func store(ip: String, mac: String) {
+        if ip != self.ip { store(name: "") }
         if ip != self.ip || mac != self.mac {
             let old = remote
             remote = nil

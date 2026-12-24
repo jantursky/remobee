@@ -13,11 +13,15 @@ cloud service and no account.
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/remote-dark.png">
-    <img src=".github/assets/remote-light.png" alt="The RemoBee window: power buttons, arrow pad, volume, Netflix and YouTube" width="272">
+    <img src=".github/assets/remote-light.png" alt="The RemoBee window: power buttons, direction wheel, volume and channel rockers, playback, Netflix and YouTube" width="272">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/settings-dark.png">
-    <img src=".github/assets/settings-light.png" alt="RemoBee settings with the TV's IP and MAC address" width="272">
+    <img src=".github/assets/settings-light.png" alt="RemoBee settings with the found TV, its IP and MAC address and the appearance" width="272">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/keyboard-dark.png">
+    <img src=".github/assets/keyboard-light.png" alt="Typing on the TV from the Mac keyboard" width="272">
   </picture>
 </p>
 
@@ -32,6 +36,7 @@ encrypted WebSocket on port 8002 should work, but none has been tried yet.
 - Rewind, play, pause, fast forward and the number keys.
 - Type on the TV from the Mac keyboard into the field that has focus there.
 - Starts Netflix and YouTube.
+- Light and dark, following macOS or set in the settings.
 - Keeps the TV's token in the macOS Keychain.
 - Tells you why something failed, for example the TV is off or it refused the connection.
 

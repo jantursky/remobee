@@ -5,6 +5,16 @@ follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Appearance in the settings: System, Light or Dark.
+- The name of the chosen TV under the title.
+
+### Changed
+
+- The window looks like a remote: a round direction pad, volume and channel rockers, amber main buttons.
+- A new remote icon in the menu bar.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

@@ -5,8 +5,10 @@ struct RemoBeeApp: App {
     @State private var model = RemoteModel()
 
     var body: some Scene {
-        MenuBarExtra("RemoBee", systemImage: "av.remote") {
+        MenuBarExtra {
             RootView(model: model)
+        } label: {
+            Image(nsImage: MenuBarIcon.image)
         }
         .menuBarExtraStyle(.window)
     }

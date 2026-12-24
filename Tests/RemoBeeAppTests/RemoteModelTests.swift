@@ -133,6 +133,27 @@ struct RemoteModelTests {
         #expect(model.status == .idle)
     }
 
+    @Test func remembersTheAppearance() {
+        let first = model(StubTV())
+        #expect(first.appearance == .system)
+
+        first.appearance = .light
+
+        #expect(model(StubTV()).appearance == .light)
+    }
+
+    @Test func remembersTheNameOfTheChosenTVUntilTheAddressChanges() async {
+        let model = model(StubTV())
+        await model.discover()
+        await model.choose(model.found[0])
+        #expect(model.name == "Fake TV")
+        #expect(self.model(StubTV()).name == "Fake TV")
+
+        model.save(ip: "192.168.1.50", mac: "")
+
+        #expect(model.name.isEmpty)
+    }
+
     @Test func onlyOneThingCoversTheRemote() {
         let model = model(StubTV())
         model.showsKeyboard = true
