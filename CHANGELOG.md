@@ -5,6 +5,19 @@ follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- 350 more apps for the five buttons, among them Max, SkyShowtime, Voyo, Plex, Twitch and Apple Music, each with a
+  simple mark in a color of its own. All are `TVApp` cases.
+- A page for choosing apps, with search, categories and dots on the apps the TV has installed. Drag the buttons
+  to reorder them.
+- `TVRemote.isInstalled(_:)` asks the TV whether it has an app, without starting it.
+
+### Changed
+
+- New settings: a card for the TV, the app buttons as they look on the remote and swatches for the appearance.
+  The window is as tall as the settings need.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added

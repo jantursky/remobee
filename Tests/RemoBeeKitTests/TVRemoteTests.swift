@@ -152,6 +152,15 @@ struct TVRemoteTests {
         await #expect(throws: TVError.appNotFound(.youTube)) { try await remote(tv).launch(.youTube) }
     }
 
+    @Test func asksWhetherAnAppIsInstalledWithoutStartingIt() async throws {
+        let tv = try await FakeTV()
+        tv.state.withLock { $0.appStatus = ["3201907018807": 404, "111299001912": 404] }
+
+        #expect(try await remote(tv).isInstalled(.netflix), "the second id answers")
+        #expect(try await !remote(tv).isInstalled(.youTube))
+        #expect(tv.requests.allSatisfy { $0.hasPrefix("GET ") })
+    }
+
     @Test func readsDeviceInfo() async throws {
         let tv = try await FakeTV()
         let info = try await remote(tv).deviceInfo()
@@ -230,4 +239,12 @@ struct TVRemoteTests {
     @Test func wakingNowhereFails() {
         #expect(throws: TVError.unreachable) { try WakeOnLAN().wake(MACAddress("01:02:03:04:05:06")!, destinations: []) }
     }
+}
+
+@Test func everyAppHasItsOwnNameAndIds() {
+    let ids = TVApp.allCases.flatMap(\.identifiers)
+    #expect(Set(ids).count == ids.count)
+    #expect(TVApp.allCases.allSatisfy { !$0.identifiers.isEmpty })
+    #expect(Set(TVApp.allCases.map { $0.rawValue.lowercased() }).count == TVApp.allCases.count)
+    #expect(TVApp.allCases.count == 356)
 }

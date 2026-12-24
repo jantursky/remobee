@@ -3,39 +3,47 @@ import SwiftUI
 
 struct RootView: View {
     let model: RemoteModel
+    @State private var height: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 14) {
             Header(model: model)
-            // The menu bar window does not follow a change of height, so the remote always sets the size.
-            // While the settings cover it, it is disabled, which also turns its shortcuts off.
-            RemoteView(model: model)
-                .opacity(isCovered ? 0 : 1)
-                .disabled(isCovered)
-                .accessibilityHidden(isCovered)
-                .overlay(alignment: .top) {
-                    if model.showsSettings {
-                        ScrollView { SettingsView(model: model) }
-                            .scrollBounceBehavior(.basedOnSize)
-                    } else if model.showsKeyboard {
-                        KeyboardView(model: model)
-                    }
+            Group {
+                if model.showsSettings {
+                    SettingsView(model: model)
+                } else {
+                    // The keyboard covers the remote and keeps its size. The covered remote is disabled,
+                    // which also turns its shortcuts off.
+                    RemoteView(model: model)
+                        .opacity(model.showsKeyboard ? 0 : 1)
+                        .disabled(model.showsKeyboard)
+                        .accessibilityHidden(model.showsKeyboard)
+                        .overlay(alignment: .top) {
+                            if model.showsKeyboard { KeyboardView(model: model) }
+                        }
                 }
-                .overlay(alignment: .bottom) {
-                    StatusLine(status: model.status) { model.dismissStatus() }
-                }
+            }
+            .overlay(alignment: .bottom) {
+                StatusLine(status: model.status) { model.dismissStatus() }
+            }
         }
         .padding(14)
         .frame(width: 272)
         .foregroundStyle(Theme.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            height = $0
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.canvas)
+        .background(WindowHeight(height: height))
         .onChange(of: model.appearance, initial: true) {
             NSApplication.shared.appearance = model.appearance.appKit
         }
         .task(id: model.ip) { await model.refreshName() }
     }
-
-    private var isCovered: Bool { model.showsSettings || model.showsKeyboard }
 }
 
 private struct Header: View {
@@ -322,7 +330,15 @@ struct RemoteView: View {
 
 extension View {
     /// Keyboard shortcut of a remote key, shown in its tooltip and read out by VoiceOver.
-    fileprivate func shortcut(_ title: String, _ key: KeyEquivalent, _ modifiers: EventModifiers = []) -> some View {
+    @ViewBuilder fileprivate func shortcut(_ title: String, _ key: KeyEquivalent?, _ modifiers: EventModifiers = []) -> some View {
+        if let key {
+            shortcut(title, key: key, modifiers)
+        } else {
+            help(title).accessibilityLabel(title)
+        }
+    }
+
+    private func shortcut(_ title: String, key: KeyEquivalent, _ modifiers: EventModifiers) -> some View {
         keyboardShortcut(key, modifiers: modifiers)
             .help("\(title) (\(Shortcut.label(key, modifiers)))")
             .accessibilityLabel(title)
@@ -349,7 +365,8 @@ enum Shortcut {
 }
 
 extension TVApp {
-    var shortcut: KeyEquivalent {
+    /// Only the first six have a key, the rest would have to share letters with the remote.
+    var shortcut: KeyEquivalent? {
         switch self {
         case .netflix: "n"
         case .youTube: "y"
@@ -357,6 +374,7 @@ extension TVApp {
         case .disneyPlus: "d"
         case .spotify: "f"
         case .appleTV: "v"
+        default: nil
         }
     }
 }

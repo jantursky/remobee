@@ -17,7 +17,7 @@ cloud service and no account.
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/settings-dark.png">
-    <img src=".github/assets/settings-light.png" alt="RemoBee settings with the found TV, its IP and MAC address and the appearance" width="272">
+    <img src=".github/assets/settings-light.png" alt="RemoBee settings with the TV card, the app buttons and the appearance" width="272">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/keyboard-dark.png">
@@ -36,7 +36,7 @@ encrypted WebSocket on port 8002 should work, but none has been tried yet.
 - Rewind, play, pause, fast forward and the number keys.
 - Hold a volume, channel or arrow button to repeat it.
 - Type on the TV from the Mac keyboard into the field that has focus there.
-- Starts Netflix, YouTube, Prime Video, Disney+, Spotify or Apple TV from five buttons you choose.
+- Starts apps from five buttons you choose out of 356, among them Netflix, YouTube, Prime Video, Disney+ and Spotify.
 - Light and dark, following macOS or set in the settings.
 - Keeps the TV's token in the macOS Keychain.
 - Tells you why something failed, for example the TV is off or it refused the connection.

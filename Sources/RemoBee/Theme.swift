@@ -55,6 +55,8 @@ struct KeyButtonStyle<Outline: Shape>: ButtonStyle {
     var lit = false
     /// Off for keys that are part of a bigger shape and would come loose from it.
     var shrinks = true
+    /// How visible a disabled key stays.
+    var disabledOpacity = 0.4
 
     func makeBody(configuration: Configuration) -> some View {
         Key(configuration: configuration, style: self)
@@ -89,7 +91,7 @@ struct KeyButtonStyle<Outline: Shape>: ButtonStyle {
                     hovering = style.shape.path(in: frame).contains(point)
                 }
                 .contentShape(style.shape)
-                .opacity(isEnabled ? 1 : 0.4)
+                .opacity(isEnabled ? 1 : style.disabledOpacity)
         }
     }
 }

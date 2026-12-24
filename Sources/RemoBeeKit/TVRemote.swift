@@ -100,6 +100,15 @@ public actor TVRemote {
         throw TVError.appNotFound(app)
     }
 
+    /// Whether the TV has the app. Only asks, nothing starts.
+    public func isInstalled(_ app: TVApp) async throws -> Bool {
+        for identifier in app.identifiers {
+            let status = try await rest("applications/\(identifier)").status
+            if (200..<300).contains(status) { return true }
+        }
+        return false
+    }
+
     public func deviceInfo() async throws -> DeviceInfo {
         let response = try await rest("")
         guard response.status == 200 else { throw TVError.unexpectedResponse }

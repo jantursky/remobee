@@ -9,6 +9,7 @@ protocol TVControlling: Sendable {
     func powerOn() async throws
     func powerOff() async throws
     func launch(_ app: TVApp) async throws
+    func isInstalled(_ app: TVApp) async throws -> Bool
     func deviceInfo() async throws -> DeviceInfo
     func disconnect() async
 }
@@ -57,16 +58,25 @@ final class RemoteModel {
     /// The app buttons at the bottom of the remote, in their order.
     private(set) var apps: [TVApp]
     static let appSlots = 5
+    /// Apps the TV said it has. Empty until the app picker asks, or when the TV does not answer.
+    private(set) var installed: Set<TVApp> = []
+    /// Whether the TV answered the last time it was asked.
+    private(set) var online = false
     var appearance: Appearance {
         didSet { defaults.set(appearance.rawValue, forKey: "appearance") }
     }
     var showsSettings: Bool {
-        didSet { if showsSettings { showsKeyboard = false } }
+        didSet {
+            if showsSettings { showsKeyboard = false }
+            picksApps = false
+        }
     }
     /// The text field covers the remote, so typing does not press remote keys.
     var showsKeyboard = false {
         didSet { if showsKeyboard { showsSettings = false } }
     }
+    /// The app picker is open inside the settings.
+    var picksApps = false
     private(set) var found: [DiscoveredTV] = []
 
     private let defaults: UserDefaults
@@ -121,8 +131,54 @@ final class RemoteModel {
         defaults.set(apps.map(\.rawValue), forKey: "apps")
     }
 
+    /// Moves a chosen app to another place in the row.
+    func move(_ app: TVApp, to place: Int) {
+        guard let from = apps.firstIndex(of: app), apps.indices.contains(place), from != place else { return }
+        apps.remove(at: from)
+        apps.insert(app, at: place)
+        defaults.set(apps.map(\.rawValue), forKey: "apps")
+    }
+
+    /// Asks the TV about every app, a few at a time, and fills in `installed` as the answers come.
+    func findInstalledApps() async {
+        guard !ip.isEmpty, let remote = currentRemote() else { return }
+        let asked = ip
+        var waiting = TVApp.allCases[...]
+        var failures = 0
+        await withTaskGroup(of: (TVApp, Bool?).self) { group in
+            func ask() {
+                guard let app = waiting.popFirst() else { return }
+                group.addTask { (app, try? await remote.isInstalled(app)) }
+            }
+            for _ in 0..<6 { ask() }
+            for await (app, answer) in group {
+                if let answer {
+                    if answer { installed.insert(app) } else { installed.remove(app) }
+                } else {
+                    failures += 1
+                }
+                // One lost answer is nothing among hundreds, several mean the TV is gone.
+                guard asked == ip, !Task.isCancelled, failures < 3 else {
+                    group.cancelAll()
+                    return
+                }
+                ask()
+            }
+        }
+    }
+
     func dismissStatus() {
         status = .idle
+    }
+
+    /// Asks the TV whether it is there. Silent, the settings only show the answer.
+    func checkTV() async {
+        guard !ip.isEmpty, let remote = currentRemote() else { return }
+        let asked = ip
+        let info = try? await remote.deviceInfo()
+        guard asked == ip else { return }
+        online = info != nil
+        if let info { store(name: info.name) }
     }
 
     /// Keeps the list of TVs on the network up to date until the task is cancelled.
@@ -157,8 +213,10 @@ final class RemoteModel {
                 store(ip: ip, mac: found.description)
             }
             store(name: info.name)
+            online = true
             status = .success("Found \(info.name)")
         } catch {
+            online = false
             status = .failure(error.localizedDescription)
         }
     }
@@ -200,7 +258,11 @@ final class RemoteModel {
     }
 
     private func store(ip: String, mac: String) {
-        if ip != self.ip { store(name: "") }
+        if ip != self.ip {
+            store(name: "")
+            online = false
+            installed = []
+        }
         if ip != self.ip || mac != self.mac {
             let old = remote
             remote = nil

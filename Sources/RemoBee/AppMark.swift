@@ -6,6 +6,14 @@ struct AppMark: View {
     let app: TVApp
 
     var body: some View {
+        if let sketch = app.sketch {
+            SketchMark(sketch: sketch)
+        } else {
+            drawn
+        }
+    }
+
+    private var drawn: some View {
         ZStack {
             ForEach(Array(app.parts.enumerated()), id: \.offset) { _, part in
                 if let width = part.width {
@@ -23,6 +31,50 @@ struct AppMark: View {
         let path: Path
 
         func path(in rect: CGRect) -> Path { path }
+    }
+}
+
+/// The simpler marks: a few letters or a symbol in the app's color.
+private struct SketchMark: View {
+    let sketch: AppSketch
+
+    var body: some View {
+        let color = Theme.dynamic(light: sketch.light, dark: sketch.dark)
+        Group {
+            switch sketch.shape {
+            case .word(let text):
+                letters(text, size: text.count > 3 ? 11 : 13)
+            case .arc(let text):
+                VStack(spacing: 0) {
+                    letters(text, size: text.count > 3 ? 10 : 12)
+                    Path {
+                        $0.move(to: CGPoint(x: 1, y: 1))
+                        $0.addQuadCurve(to: CGPoint(x: 21, y: 1), control: CGPoint(x: 11, y: 7))
+                    }
+                    .stroke(style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                    .frame(width: 22, height: 5)
+                }
+            case .ring(let text):
+                letters(text, size: 10)
+                    .frame(width: 20, height: 20)
+                    .overlay(Circle().strokeBorder(lineWidth: 1.8))
+            case .badge(let text):
+                letters(text, size: 10)
+                    // A white mark on a light color, a dark one where the color itself turns light.
+                    .foregroundStyle(Theme.dynamic(light: 0xFFFFFF, dark: sketch.dark == 0xF2F2F7 ? 0x1C1C1E : 0xFFFFFF))
+                    .padding(.horizontal, 3)
+                    .frame(minWidth: 22, minHeight: 18)
+                    .background(color, in: .rect(cornerRadius: 5))
+            case .symbol(let name):
+                Image(systemName: name).font(.system(size: 16, weight: .semibold))
+            }
+        }
+        .foregroundStyle(color)
+        .frame(height: 20)
+    }
+
+    private func letters(_ text: String, size: CGFloat) -> some View {
+        Text(text).font(.system(size: size, weight: .heavy, design: .rounded)).lineLimit(1).fixedSize()
     }
 }
 
@@ -57,6 +109,7 @@ extension TVApp {
         case .disneyPlus: Theme.dynamic(light: 0x113CCF, dark: 0x4C8DFF)
         case .spotify: Theme.dynamic(light: 0x1DB954, dark: 0x1ED760)
         case .appleTV: Theme.ink
+        default: Theme.ink
         }
     }
 
@@ -107,6 +160,8 @@ extension TVApp {
                     $0.addLines([at(11, 8), at(14, 15.5), at(17, 8)])
                 }
             ]
+        default:
+            []
         }
     }
 }

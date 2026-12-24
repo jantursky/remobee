@@ -29,6 +29,10 @@ private final class StubTV: TVControlling {
         try record("deviceInfo")
         throw TVError.unexpectedResponse
     }
+    func isInstalled(_ app: TVApp) async throws -> Bool {
+        if let failure { throw failure }
+        return app == .netflix || app == .voyoSK
+    }
     func disconnect() async { calls.withLock { $0.append("disconnect") } }
 }
 
@@ -118,7 +122,7 @@ struct RemoteModelTests {
         #expect(!model.showsSettings)
     }
 
-    @Test func theWindowKeepsItsSizeInEveryState() async {
+    @Test func theKeyboardAndStatusKeepTheHeightOfTheRemote() async {
         let model = model(StubTV(failure: .rejected))
         func height() -> CGFloat {
             NSHostingView(rootView: RootView(model: model)).fittingSize.height
@@ -126,13 +130,40 @@ struct RemoteModelTests {
         model.save(ip: "192.168.1.50", mac: "")
         let remote = height()
 
-        await model.discover()
-        model.showsSettings = true
+        model.showsKeyboard = true
         #expect(height() == remote)
         await model.perform(.key(.up))
         #expect(height() == remote)
         model.dismissStatus()
         #expect(model.status == .idle)
+    }
+
+    @Test func theWindowTakesTheHeightOfTheSettingsAndKeepsItsTop() async throws {
+        let model = model(StubTV())
+        model.save(ip: "192.168.1.50", mac: "")
+        let view = NSHostingView(rootView: RootView(model: model))
+        // Without this the window takes its size from the content by itself, which the menu bar window does not.
+        view.sizingOptions = []
+        let height = NSHostingView(rootView: RootView(model: model)).fittingSize.height
+        let window = NSWindow(
+            contentRect: NSRect(x: 100, y: 100, width: 272, height: height), styleMask: .borderless, backing: .buffered,
+            defer: false)
+        window.contentView = view
+        window.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(300))
+        let top = window.frame.maxY
+        let remote = window.frame.height
+
+        model.showsSettings = true
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(window.frame.height != remote)
+        #expect(window.frame.height == NSHostingView(rootView: RootView(model: model)).fittingSize.height)
+        #expect(window.frame.maxY == top)
+
+        model.showsSettings = false
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(window.frame.height == remote)
+        #expect(window.frame.maxY == top)
     }
 
     @Test func remembersTheAppearance() {
@@ -227,6 +258,27 @@ struct RemoteModelTests {
         first.toggle(.appleTV)
 
         #expect(model(StubTV()).apps == [.youTube, .primeVideo, .disneyPlus, .spotify, .appleTV])
+    }
+
+    @Test func movesAChosenAppAndRemembersTheOrder() {
+        let first = model(StubTV())
+
+        first.move(.spotify, to: 0)
+        first.move(.netflix, to: 9)
+        first.move(.appleTV, to: 0)
+
+        #expect(model(StubTV()).apps == [.spotify, .netflix, .youTube, .primeVideo, .disneyPlus])
+    }
+
+    @Test func learnsWhichAppsTheTVHas() async {
+        let model = model(StubTV())
+        model.save(ip: "192.168.1.50", mac: "")
+
+        await model.findInstalledApps()
+        #expect(model.installed == [.netflix, .voyoSK])
+
+        model.save(ip: "192.168.1.51", mac: "")
+        #expect(model.installed.isEmpty)
     }
 
     @Test func onlyOneThingCoversTheRemote() {
