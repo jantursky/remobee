@@ -5,6 +5,8 @@ follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-24
+
 ### Added
 
 - 350 more apps for the five buttons, among them Max, SkyShowtime, Voyo, Plex, Twitch and Apple Music, each with a
